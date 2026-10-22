@@ -101,30 +101,35 @@ def examples(model):
     return [json.loads(l) for l in out.splitlines()]
 
 
-failures = []
-fields = collections.Counter()  # (cause, pattern, model) -> fields
-pairs = set()  # (model, document) with a real-value error
-for m in MODELS:
-    for e in examples(m):
-        if e["type"] not in REAL:
-            continue
-        hits = [r for r in RULES
-                if e["id"] in r[0] and (r[1] is ALL or m in r[1]) and re.search(r[2], e["path"])]
-        if len(hits) != 1:
-            failures.append(f"{m} doc {e['id']} {e['path']}: {len(hits)} rules match")
-            continue
-        pairs.add((m, e["id"]))
-        n = e.get("fields", 1)
-        fields[(hits[0][3], hits[0][4], m)] += n
+def main():
+    failures = []
+    fields = collections.Counter()  # (cause, pattern, model) -> fields
+    pairs = set()  # (model, document) with a real-value error
+    for m in MODELS:
+        for e in examples(m):
+            if e["type"] not in REAL:
+                continue
+            hits = [r for r in RULES
+                    if e["id"] in r[0] and (r[1] is ALL or m in r[1]) and re.search(r[2], e["path"])]
+            if len(hits) != 1:
+                failures.append(f"{m} doc {e['id']} {e['path']}: {len(hits)} rules match")
+                continue
+            pairs.add((m, e["id"]))
+            n = e.get("fields", 1)
+            fields[(hits[0][3], hits[0][4], m)] += n
 
-if failures:
-    sys.exit("\n".join(failures))
+    if failures:
+        sys.exit("\n".join(failures))
 
-print(f"Read by hand: {len({d for _, d in pairs})} documents, {len(pairs)} document-model pairs.")
-print("Fields lost to real-value errors, by whose error it is:")
-print(" | ".join(["cause", "pattern", *MODELS]))
-for cause in ("model", "answer", "either"):
-    pats = sorted({p for c, p, _ in fields if c == cause}, key=lambda p: -sum(fields[(cause, p, m)] for m in MODELS))
-    for p in pats:
-        print(" | ".join([cause, p, *(str(fields[(cause, p, m)]) for m in MODELS)]))
-    print(" | ".join([cause, "total", *(str(sum(v for (c, _, mm), v in fields.items() if c == cause and mm == m)) for m in MODELS)]))
+    print(f"Read by hand: {len({d for _, d in pairs})} documents, {len(pairs)} document-model pairs.")
+    print("Fields lost to real-value errors, by whose error it is:")
+    print(" | ".join(["cause", "pattern", *MODELS]))
+    for cause in ("model", "answer", "either"):
+        pats = sorted({p for c, p, _ in fields if c == cause}, key=lambda p: -sum(fields[(cause, p, m)] for m in MODELS))
+        for p in pats:
+            print(" | ".join([cause, p, *(str(fields[(cause, p, m)]) for m in MODELS)]))
+        print(" | ".join([cause, "total", *(str(sum(v for (c, _, mm), v in fields.items() if c == cause and mm == m)) for m in MODELS)]))
+
+
+if __name__ == "__main__":
+    main()

@@ -21,6 +21,9 @@ echo
 echo "Null-fill by code:"
 python3 scripts/null_fill.py
 echo
+echo "Review routing:"
+python3 scripts/review_routing.py
+echo
 echo "Error analysis:"
 bun scripts/error_analysis.ts --check
 echo

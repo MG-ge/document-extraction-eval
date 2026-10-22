@@ -20,6 +20,9 @@ Four questions:
    lifts `gpt-6.1-sol` from 0.941 to 0.991 and Gemini 3.8 Flash from 0.944 to 0.989. Filling the
    gaps by code, from the schema alone, works as well, and better for `gpt-6-luna`, which ignored
    the sentence on 2,156 fields.
+5. Can a cheap check pick out the answers a person should read? Partly. Sending a document to
+   a person whenever a second model disagrees on any field sends 14% of documents and catches
+   30 of the 39 fields the cheapest model really got wrong.
 
 Everything below can be re-checked from this repository in a few minutes, with no API keys.
 
@@ -94,9 +97,12 @@ correct answers (`scripts/scorer_audit.ts`):
 | `{}`, an empty answer | 0.627 | 0 |
 | The correct answer with every list of items removed | 1.000 | 0.333 |
 | The correct answer plus 50 invented list items | 1.000 | 0.079 |
+| The correct answer with 50 invented rows added to each of its lists | 0.216 | 0.216 |
 
 With the official scorer, the empty answer scores 0.5 or more on 199 of the 300 documents and
-0.9 or more on 144.
+0.9 or more on 144. Invented rows inside a list that exists on both sides are counted: the
+flaw is only in lists that exist on one side. The 63 documents with no list of items keep 1.000
+on the last row.
 
 **Cause.** The scorer compares answers with [json-diff](https://www.npmjs.com/package/json-diff),
 which reports a list missing from the answer as `key__deleted: [...]` and an invented one as
@@ -127,6 +133,34 @@ A leaderboard built on this scorer overstates models that drop or garble whole l
 as a training reward, the official scorer would teach a model to leave out line items:
 removing every list earns a perfect score. Line items are the hardest part of most business
 documents, so this rewards skipping exactly the work that matters.
+
+## Two newer scorers do not have this flaw
+
+The same answers were given to the scorers of two newer benchmarks:
+[ExtractBench](https://github.com/run-llama/ExtractBench) (its value F1, at commit `d8bc372`) and
+[DocuBench](https://github.com/DocuPipe/docubench) (`scorer.py`, at `62566c8`). The correct answer
+itself is the control and scores 1.000 on both. Means over this repository's 300 documents
+([`scripts/other_scorers_audit.py`](scripts/other_scorers_audit.py)):
+
+| Answer given for every document | OmniAI, official | ExtractBench | DocuBench |
+|---|---|---|---|
+| `{}`, an empty answer | 0.627 | 0.000 | 0.003 |
+| The correct answer with every list of items removed | 1.000 | 0.381 | 0.386 |
+| The correct answer plus 50 invented list items | 1.000 | 0.977 | 1.000 |
+| The correct answer with 50 invented rows added to each of its lists | 0.216 | 0.475 | 0.348 |
+
+- **Both charge for missing lists and for invented rows.** On DocuBench's own 72 labels the
+  pattern is the same: the empty answer scores 0.000 on both, the answer without lists 0.260 and
+  0.199.
+- **Both mostly ignore a field the schema does not define.** The invented list sits under a key
+  no schema has, so DocuBench, which scores only schema fields, gives it full marks, and
+  ExtractBench takes about two points off. Where answers are forced to match the schema, such a
+  key cannot appear.
+- **They weigh invented rows differently.** Fifty extra rows cost more on DocuBench, which divides
+  each list's score by the longer of the two lists.
+
+This script is not part of `reproduce.sh`: it needs both repositories and ExtractBench's
+dependencies installed. Its docstring has the commands.
 
 ## Where the points go
 
@@ -238,6 +272,46 @@ hash-checked against the split) and the model's answer, never the correct answer
   valid JSON cannot be filled); NuExtract does not move, since its template already writes all but
   one of the fields the schemas define.
 
+## Which answers should a person read?
+
+A cheap answer is only useful if the doubtful ones can be found without reading everything.
+[`scripts/review_routing.py`](scripts/review_routing.py) tests three signals on stored answers,
+with no new model run. The answer is `gpt-5.6-luna`'s from 18 Sep, null-filled by code as above,
+and each signal is computed without the correct answer:
+
+- **Disagreement:** the share of fields where Gemini 3.8 Flash's answer, filled the same way, differs.
+- **Not in the text:** the share of filled-in values that cannot be found in the document's text
+  (after lower-casing and removing spaces; allowed values the schema lists are skipped).
+- **Left out:** the share of fields the code fill had to add.
+
+Two error counts: points lost on the counted score, and the 39 fields the hand reading judged the
+model's own mistakes (above). The rules were fixed before any score was looked at, so all 300
+documents are used; 95% intervals resample whole documents:
+
+| Send the document to a person when | Documents sent | Counted error among those passed | Model's own mistakes sent, of 39 fields |
+|---|---|---|---|
+| Never | 0% | 2.67% [1.46%, 4.08%] | 0 |
+| The two models disagree on any field | 14% [10%, 18%] | 2.62% [1.17%, 4.28%] | 30 (77%) [31%, 100%] |
+| Any value is not in the text | 14% [10%, 18%] | 3.35% [1.86%, 5.03%] | 0 |
+| Any field was left out | 19% [15%, 24%] | 4.01% [2.17%, 5.95%] | 2 (5%) [0%, 25%] |
+| Any of the three | 34% [29%, 40%] | 3.54% [1.52%, 5.66%] | 30 (77%) [31%, 100%] |
+
+- **A second model is the signal that works.** Disagreement sends one document in seven and
+  catches 30 of the 39 mistake fields, among them the wrong shipping row (19 fields). It misses
+  three documents where Gemini made the same mistake: the row label the schema has no field for
+  (two documents, 7 fields) and two calorie values left out of a table.
+- **"Not in the text" catches none.** Each of the model's mistakes is real text from the
+  document, put in the wrong field or left out. A value-in-text check finds invented values;
+  this model did not invent any.
+- **Review does not lower the counted error.** Most of what the counted score still charges is
+  answer-key errors and readings the document allows, which both models share, so no signal
+  taken from the answers can find them.
+- **Thresholds fitted on half the documents did not work.** The plan was to choose thresholds on
+  one seeded half and test them on the other. The first half holds only 7 mistake fields, and
+  the document with 3 of them has every signal at zero, so every fitted rule sent all
+  documents. The script prints that result too.
+- **39 fields in 12 documents is a small base**, hence the wide intervals in the last column.
+
 **How these runs were made.** They did not all go through the paid API, and each answer records
 its route (`answers_by_route` in a run's JSON where a run mixes them):
 
@@ -275,6 +349,9 @@ seconds per document are not comparable either: the command-line clients add sta
   required could stop omissions like Luna's at the source; it has not been tested against the
   code fill.
 - **A second reader** for the hand judgements in `scripts/error_reading.py`.
+- **Route fields, not documents.** The routing above sends whole documents; sending only the
+  fields the two models disagree on would cut the reading further. It needs a field-by-field
+  alignment of the two answers, which the scorer does not give.
 
 ## Limits
 
@@ -313,8 +390,8 @@ cd document-extraction-eval
 
 That installs the scorer's one dependency, runs its tests, re-scores every stored answer and
 checks each one against the published files, then prints the results and last-pass tables, the
-scorer audit, the bootstrap intervals, the route calibration, the null-fill re-scoring and the
-error analysis, checking that every error has a type and every large-model real-value error a
+scorer audit, the bootstrap intervals, the route calibration, the null-fill re-scoring, the
+review routing and the error analysis, checking that every error has a type and every large-model real-value error a
 hand judgement. GitHub runs the same script on every change and weekly (the badge above).
 
 ## Files
@@ -325,11 +402,12 @@ hand judgement. GitHub runs the same script on every change and weekly (the badg
 | `evals/predictions/<run>.jsonl` | Every raw answer, with the correct answer, tokens and seconds; published only so the scores can be checked. `<run>` is the model for the 18 Sep runs, `<model>__extract-text-v1` or `-v2` for the last pass, `gpt-5.6-luna__api-rerun` and `__codex` for the calibration |
 | `evals/per_document/<run>.jsonl` | Every document's scores |
 | `evals/<run>.json` | Each run's summary, cost and breakdowns |
-| `evals/schemas.jsonl` | The 300 test documents' JSON schemas, read only by the null-fill |
+| `evals/schemas.jsonl` | The 300 test documents' JSON schemas, read by the null-fill and the review routing |
+| `evals/texts.jsonl` | The 300 test documents' correct text, hash-checked against the split, read only by the review routing |
 | `scorer/` | The official scorer (unchanged), the counted score, both test suites |
 | `src/summarize_eval.py` | Turned raw answers into the per-document and summary files |
 | `evals/error_analysis.json` | Every model's errors by type: points lost, fields, documents, by document kind and per document |
-| `scripts/` | `verify.py`, `scorer_audit.ts`, `bootstrap.py`, `calibrate.py`, `null_fill.py`, `error_analysis.ts` and its tests, `error_reading.py`, `reproduce.sh` |
+| `scripts/` | `verify.py`, `scorer_audit.ts`, `bootstrap.py`, `calibrate.py`, `null_fill.py`, `review_routing.py`, `error_analysis.ts` and its tests, `error_reading.py`, `reproduce.sh`; `other_scorers_audit.py` runs apart (see its docstring) |
 
 ## Licence
 
@@ -337,5 +415,5 @@ MIT ([LICENSE](LICENSE)). `scorer/official_json_accuracy.ts` is byte-identical t
 in [getomni-ai/benchmark](https://github.com/getomni-ai/benchmark) at commit `cf84a584`, and its
 tests are that repository's, with only the import path changed. Both are under the MIT licence in
 [`scorer/OMNI_LICENSE`](scorer/OMNI_LICENSE). The correct answers in `evals/predictions/` and the
-schemas in `evals/schemas.jsonl` come from the [getomni-ai/ocr-benchmark](https://huggingface.co/datasets/getomni-ai/ocr-benchmark)
+schemas in `evals/schemas.jsonl` and the texts in `evals/texts.jsonl` come from the [getomni-ai/ocr-benchmark](https://huggingface.co/datasets/getomni-ai/ocr-benchmark)
 dataset, also MIT.

@@ -6,6 +6,8 @@
  *   no-lists   the correct answer with every list of items (a list holding objects, such as
  *              invoice lines) removed, at any depth; lists of plain values are kept
  *   invented   the correct answer plus one invented list of 50 two-field items
+ *   padded     the correct answer with 50 invented rows added to every list of items it holds;
+ *              each row has the first row's fields, every value written "invented <n>"
  *
  * Usage: bun scripts/scorer_audit.ts   (run from the repository root)
  */
@@ -29,6 +31,19 @@ const withoutLists = (v: any): any => {
   return out;
 };
 
+const padded = (v: any): any => {
+  if (Array.isArray(v)) {
+    const out = v.map(padded);
+    if (isItemList(v)) {
+      const first = v.find((e) => e !== null && typeof e === 'object' && !Array.isArray(e));
+      if (first) for (let i = 0; i < 50; i++) out.push(Object.fromEntries(Object.keys(first).map((k) => [k, `invented ${i + 1}`])));
+    }
+    return out;
+  }
+  if (v === null || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, padded(x)]));
+};
+
 const answers: Record<string, (t: any) => any> = {
   empty: () => ({}),
   'no-lists': withoutLists,
@@ -36,6 +51,7 @@ const answers: Record<string, (t: any) => any> = {
     ...t,
     invented_items: Array.from({ length: 50 }, (_, i) => ({ name: `item ${i + 1}`, amount: i + 1 })),
   }),
+  padded,
 };
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
