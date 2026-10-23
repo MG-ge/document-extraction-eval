@@ -6,7 +6,7 @@
 measures one thing: how well a model turns a document's text into the structured fields a
 schema asks for. Reading a scan or a photo is a separate step, and it is not tested here.
 
-Four questions:
+Five questions:
 
 1. How accurate and how expensive are current models at pulling fields out of business
    documents such as invoices, bank statements, leases and tax forms?
