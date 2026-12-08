@@ -125,7 +125,7 @@ def main():
     print("Fields lost to real-value errors, by whose error it is:")
     print(" | ".join(["cause", "pattern", *MODELS]))
     for cause in ("model", "answer", "either"):
-        pats = sorted({p for c, p, _ in fields if c == cause}, key=lambda p: -sum(fields[(cause, p, m)] for m in MODELS))
+        pats = sorted({p for c, p, _ in fields if c == cause}, key=lambda p: (-sum(fields[(cause, p, m)] for m in MODELS), p))
         for p in pats:
             print(" | ".join([cause, p, *(str(fields[(cause, p, m)]) for m in MODELS)]))
         print(" | ".join([cause, "total", *(str(sum(v for (c, _, mm), v in fields.items() if c == cause and mm == m)) for m in MODELS)]))
