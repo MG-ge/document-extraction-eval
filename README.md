@@ -84,6 +84,15 @@ Every interval contains zero except one: on the official score Gemini beats `gpt
 but that lead disappears once missing lists are counted. `gpt-5.6-luna` costs €0.27 for the
 300 documents against Gemini's €0.89 and `gpt-5.6-terra`'s €2.45.
 
+**How many comparisons.** This README quotes 18 paired differences with 95% intervals: the six
+above, three prompt changes, three prompt-against-code checks and six route checks (listed in
+[`scripts/multiplicity.py`](scripts/multiplicity.py)). Those intervals are not adjusted, so across
+18 of them about one could exclude zero by chance alone. The scripts also print each interval
+corrected for all 18 at once (Bonferroni, from the same bootstrap draws). No verdict changes:
+every interval that excludes zero still does, and every one that contains zero still does. The
+closest call is Gemini minus `gpt-5.6-terra` on the official score, corrected to
+[+0.0006, +0.0152].
+
 Long documents are where every model drops. Over 150 fields per answer, `gpt-5.6-terra` scores
 0.80, the untrained Qwen 0.76 and NuExtract 0.65 (`by_answer_size` in each `evals/<model>.json`).
 
@@ -155,7 +164,10 @@ itself is the control and scores 1.000 on both. Means over this repository's 300
 - **Both mostly ignore a field the schema does not define.** The invented list sits under a key
   no schema has, so DocuBench, which scores only schema fields, gives it full marks, and
   ExtractBench takes about two points off. Where answers are forced to match the schema, such a
-  key cannot appear.
+  key cannot appear. ExtractBench's maintainers reproduced this and confirmed it is intended
+  ([issue #94](https://github.com/run-llama/ExtractBench/issues/94)): in their sampled answers an
+  extra key was mostly a misnamed schema key, whose real value recall already charges for. How
+  that was found and settled: [`docs/scorer-audit.md`](docs/scorer-audit.md).
 - **They weigh invented rows differently.** Fifty extra rows cost more on DocuBench, which divides
   each list's score by the longer of the two lists.
 
@@ -378,6 +390,32 @@ seconds per document are not comparable either: the command-line clients add sta
 - **One person read the errors.** The hand judgements had no second reader. Each one is written
   out in `scripts/error_reading.py`, so any of them can be checked and disputed.
 
+## Decisions
+
+- **Text in, not images.** Each model got the document's correct text, so a score gap is an
+  extraction gap, not a reading gap. The price is that nothing here says how a full pipeline
+  does on scans (see Limits).
+- **The official scorer stays byte-identical; the count is added beside it.** Patching the
+  benchmark's file would have made these scores incomparable with anyone else's. Keeping it
+  unchanged and adding `counted_accuracy.ts` gives both numbers, and the check that the one-line
+  fix and the counted score agree on all 3,000 scorings ties the two together.
+- **The test set was frozen and hashed before the first run.** Nothing was tuned on those 300
+  documents. The one place a fitted rule was tried, the review-routing thresholds, used half the
+  documents to fit and half to test; it failed, and the result is reported above.
+
+## How I used AI
+
+- [Claude Code](https://claude.com/claude-code) (Anthropic's coding agent, Claude Opus 5.5) wrote
+  the code, ran the scripts and drafted the text with me; every commit carries its co-author line.
+- I set the questions and the rules before any run: the frozen split, text input, the official
+  scorer kept unchanged, and every number in this README printed by a script in this repository.
+- No result rests on the agent's word. `reproduce.sh` reruns every table from the stored answers,
+  GitHub runs it on every push, and the scorer's tests are the benchmark's own.
+- The agent made mistakes that these checks caught: an early README counted eight models where
+  seven were scored (`91df0de`), and the first count of the hand reading said 60 documents and
+  105 pairs where it was 50 and 97 (`74a3457`). Both were fixed by making a script print the count
+  and matching the text to it.
+
 ## Reproduce
 
 Needs [Bun](https://bun.sh) 1.x and Python 3.9 or later. No API keys.
@@ -407,7 +445,8 @@ hand judgement. GitHub runs the same script on every change and weekly (the badg
 | `scorer/` | The official scorer (unchanged), the counted score, both test suites |
 | `src/summarize_eval.py` | Turned raw answers into the per-document and summary files |
 | `evals/error_analysis.json` | Every model's errors by type: points lost, fields, documents, by document kind and per document |
-| `scripts/` | `verify.py`, `scorer_audit.ts`, `bootstrap.py`, `calibrate.py`, `null_fill.py`, `review_routing.py`, `error_analysis.ts` and its tests, `error_reading.py`, `reproduce.sh`; `other_scorers_audit.py` runs apart (see its docstring) |
+| `scripts/` | `verify.py`, `scorer_audit.ts`, `bootstrap.py`, `calibrate.py`, `null_fill.py`, `multiplicity.py` (the 18 comparisons and the corrected interval), `review_routing.py`, `error_analysis.ts` and its tests, `error_reading.py`, `reproduce.sh`; `other_scorers_audit.py` runs apart (see its docstring) |
+| `docs/scorer-audit.md` | How the two scorer questions were found, narrowed down and settled |
 
 ## Licence
 

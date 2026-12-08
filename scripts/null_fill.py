@@ -25,6 +25,8 @@ import random
 import subprocess
 import sys
 
+from multiplicity import label
+
 RUNS = [
     "gpt-6.1-sol__extract-text-v1",
     "gpt-6.1-sol__extract-text-v2",
@@ -97,13 +99,14 @@ def variant(rows, blank_strings):
 rng = random.Random(SEED)
 
 
-def gap(a, b, key):
+def gap(a, b, key, correct=False):
     ids = sorted(a)
     diffs = [a[i][key] - b[i][key] for i in ids]
     n = len(diffs)
     means = sorted(sum(rng.choices(diffs, k=n)) / n for _ in range(DRAWS))
     lo, hi = means[int(0.025 * DRAWS)], means[int(0.975 * DRAWS) - 1]
-    return f"{sum(diffs) / n:+.4f} [{lo:+.4f}, {hi:+.4f}]"
+    out = f"{sum(diffs) / n:+.4f} [{lo:+.4f}, {hi:+.4f}]"
+    return f"{out}, {label(means)}" if correct else out
 
 
 def mean(s, key):
@@ -138,4 +141,4 @@ for m in RUNS:
     v2 = {str(r["id"]): r for r in jsonl(f"evals/per_document/{m.replace('-v1', '-v2')}.jsonl")}
     _, _, both = results[m]
     print(f"  {m.split('__')[0]}: v2 {mean(v2, 'score_loose'):.4f}, filled v1 {mean(both, 'score_loose'):.4f},"
-          f" v2 minus filled v1 {gap(v2, both, 'score_loose')}")
+          f" v2 minus filled v1 {gap(v2, both, 'score_loose', correct=True)}")

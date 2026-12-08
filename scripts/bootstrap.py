@@ -11,6 +11,8 @@ import json
 import pathlib
 import random
 
+from multiplicity import label
+
 PAIRS = [
     ("gemini-3.8-flash", "gpt-5.6-luna"),
     ("gemini-3.8-flash", "gpt-5.6-terra"),
@@ -41,4 +43,5 @@ for pairs in (PAIRS, LAST_PASS_PAIRS):
             n = len(diffs)
             means = sorted(sum(rng.choices(diffs, k=n)) / n for _ in range(DRAWS))
             lo, hi = means[int(0.025 * DRAWS)], means[int(0.975 * DRAWS) - 1]
-            print(f"{name:8} {a} minus {b}: {sum(diffs) / n:+.4f}, 95% interval [{lo:+.4f}, {hi:+.4f}]")
+            print(f"{name:8} {a} minus {b}: {sum(diffs) / n:+.4f}, 95% interval [{lo:+.4f}, {hi:+.4f}],"
+                  f" {label(means)}")

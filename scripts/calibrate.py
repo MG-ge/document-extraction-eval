@@ -16,6 +16,8 @@ import json
 import pathlib
 import random
 
+from multiplicity import label
+
 PAIRS = [
     ("gpt-5.6-luna__api-rerun", "gpt-5.6-luna"),
     ("gpt-5.6-luna__codex", "gpt-5.6-luna"),
@@ -46,7 +48,8 @@ for rerun, stored in PAIRS:
         if verdict != "within error":
             outside.append(f"{rerun} {name}")
         print(f"  {name:8} {sum(a[i][key] for i in ids) / n:.4f} against {sum(b[i][key] for i in ids) / n:.4f}:"
-              f" {sum(diffs) / n:+.4f}, 95% interval [{lo:+.4f}, {hi:+.4f}], {verdict}"
+              f" {sum(diffs) / n:+.4f}, 95% interval [{lo:+.4f}, {hi:+.4f}], {verdict};"
+              f" {label(means)}"
               f" ({same}/{n} documents scored the same)")
 if outside:
     print("Outside error: " + ", ".join(outside))
