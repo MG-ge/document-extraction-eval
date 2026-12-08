@@ -17,7 +17,8 @@ the types add up exactly to each document's score. Points lost out of 100, lower
 | Qwen 3.5 4B, untrained | 26.49 | 4.78 | 13.37 | 8.33 | 0 |
 | NuExtract3 4B | 23.05 | 2.91 | 20.10 | 0 | 0.05 |
 
-Field and document counts per type are in
+Each total is 100 × (1 − counted score); the type columns are rounded separately, so they can miss
+the total by 0.01. Field and document counts per type are in
 [`evals/error_analysis.json`](../evals/error_analysis.json).
 
 **About 80% of the large models' lost score is how an empty field is written.** The correct
