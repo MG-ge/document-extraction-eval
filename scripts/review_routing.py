@@ -225,12 +225,6 @@ def choose(used, ok, better):
     return best[1] if best else None
 
 
-def interval(rule, k):
-    rng = random.Random(SEED)
-    draws = sorted(rates(rng.choices(second, k=len(second)), rule)[k] for _ in range(DRAWS))
-    return draws[int(0.025 * DRAWS)], draws[int(0.975 * DRAWS) - 1]
-
-
 def show(x):
     return "off" if x == float("inf") else "all" if x < 0 else f"{x:.3f}"
 
@@ -257,10 +251,12 @@ summary(f"{CATCH:.0%} of the model's own mistakes sent", choose(SIGNALS, lambda 
 ids_all = list(ids)
 
 
-def fixed_interval(rule, k):
+def fixed_intervals(rule):
+    """95% intervals of all four rates from one set of resamples (the same draws each rate used
+    when they were computed one at a time from the same seed)."""
     rng = random.Random(SEED)
-    draws = sorted(rates(rng.choices(ids_all, k=len(ids_all)), rule)[k] for _ in range(DRAWS))
-    return draws[int(0.025 * DRAWS)], draws[int(0.975 * DRAWS) - 1]
+    columns = zip(*(rates(rng.choices(ids_all, k=len(ids_all)), rule) for _ in range(DRAWS)))
+    return [(c[int(0.025 * DRAWS)], c[int(0.975 * DRAWS) - 1]) for c in map(sorted, columns)]
 
 
 off = float("inf")
@@ -276,7 +272,7 @@ print("| Rule | Documents sent | Counted error among passed | Counted errors sen
 print("|---|---|---|---|---|")
 for name, rule in FIXED:
     r = rates(ids_all, rule)
-    iv = [fixed_interval(rule, k) for k in range(4)]
+    iv = fixed_intervals(rule)
     caught = sum(docs[i]["mistakes"] for i in ids_all if i not in set(passed(ids_all, rule)))
     print(f"| {name} | {r[0]:.0%} [{iv[0][0]:.0%}, {iv[0][1]:.0%}] | {r[1]:.2%} [{iv[1][0]:.2%}, {iv[1][1]:.2%}] |"
           f" {r[2]:.0%} [{iv[2][0]:.0%}, {iv[2][1]:.0%}] | {caught} ({r[3]:.0%}) [{iv[3][0]:.0%}, {iv[3][1]:.0%}] |")

@@ -18,8 +18,9 @@ Usage: python3 scripts/verify.py   (run from the repository root; needs bun)
 import hashlib
 import json
 import pathlib
-import subprocess
 import sys
+
+from scorer_pool import score_all
 
 MODELS = [
     "gemini-3.8-flash",
@@ -54,7 +55,9 @@ def jsonl(path):
 
 rows_out = []
 last_pass_out = []
-for m in MODELS + LAST_PASS + CALIBRATION:
+RUNS = MODELS + LAST_PASS + CALIBRATION
+procs = dict(zip(RUNS, score_all([(f"evals/predictions/{m}.jsonl", None) for m in RUNS])))
+for m in RUNS:
     preds = jsonl(f"evals/predictions/{m}.jsonl")
     ids = [str(p["id"]) for p in preds]
     if len(ids) != len(set(ids)) or set(ids) != eval_ids:
@@ -63,12 +66,7 @@ for m in MODELS + LAST_PASS + CALIBRATION:
     if bad:
         failures.append(f"{m}: {len(bad)} correct answers do not match the split's hashes")
 
-    proc = subprocess.run(
-        ["bun", "scorer/score.ts", f"evals/predictions/{m}.jsonl"],
-        capture_output=True, text=True,
-    )
-    if proc.returncode != 0:
-        sys.exit(proc.stderr)
+    proc = procs[m]
     fresh = {str(r["id"]): r for r in map(json.loads, proc.stdout.splitlines())}
     totals = json.loads(proc.stderr.strip().splitlines()[-1])
 

@@ -22,10 +22,10 @@ import hashlib
 import json
 import pathlib
 import random
-import subprocess
 import sys
 
 from multiplicity import label
+from scorer_pool import score_all
 
 RUNS = [
     "gpt-6.1-sol__extract-text-v1",
@@ -74,12 +74,12 @@ def fill(value, schema, blank_strings, counts):
     return value
 
 
-def score(rows):
-    feed = "\n".join(json.dumps({"id": r["id"], "actual": r["actual"], "predicted": r["predicted"]}) for r in rows)
-    p = subprocess.run(["bun", "scorer/score.ts", "-"], input=feed, capture_output=True, text=True)
-    if p.returncode != 0:
-        sys.exit(p.stderr)
-    return {str(r["id"]): r for r in map(json.loads, p.stdout.splitlines())}
+def feed(rows):
+    return "\n".join(json.dumps({"id": r["id"], "actual": r["actual"], "predicted": r["predicted"]}) for r in rows)
+
+
+def parse(proc):
+    return {str(r["id"]): r for r in map(json.loads, proc.stdout.splitlines())}
 
 
 def variant(rows, blank_strings):
@@ -93,7 +93,7 @@ def variant(rows, blank_strings):
             continue
         filled = fill(answer, schemas[str(r["id"])], blank_strings, counts)
         out.append({**r, "predicted": json.dumps(filled)})
-    return score(out), counts
+    return out, counts
 
 
 rng = random.Random(SEED)
@@ -116,14 +116,19 @@ def mean(s, key):
 results = {}
 print("| Run | Official: as answered | missing -> null | missing + \"\" -> null | Counted: as answered | missing -> null | missing + \"\" -> null | Fields filled | \"\" nulled |")
 print("|---|---|---|---|---|---|---|---|---|")
+prepared = {}
 for m in RUNS:
     rows = jsonl(f"evals/predictions/{m}.jsonl")
-    base = score(rows)
+    missing_rows, _ = variant(rows, blank_strings=False)
+    both_rows, counts = variant(rows, blank_strings=True)
+    prepared[m] = (rows, missing_rows, both_rows, counts)
+scored = iter(score_all([(None, feed(r)) for m in RUNS for r in prepared[m][:3]]))
+for m in RUNS:
+    counts = prepared[m][3]
+    base, missing, both = (parse(next(scored)) for _ in range(3))
     stored = {str(r["id"]): r for r in jsonl(f"evals/per_document/{m}.jsonl")}
     if any(base[i]["score_loose"] != stored[i]["score_loose"] for i in stored):
         sys.exit(f"{m}: re-scored answers differ from evals/per_document")
-    missing, _ = variant(rows, blank_strings=False)
-    both, counts = variant(rows, blank_strings=True)
     results[m] = (base, missing, both)
     o = [mean(s, "score_loose") for s in (base, missing, both)]
     c = [mean(s, "score_counted_loose") for s in (base, missing, both)]
