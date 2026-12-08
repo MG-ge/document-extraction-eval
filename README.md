@@ -12,20 +12,23 @@ change, with no API keys needed.
 
 ## What it found
 
-1. **The cheapest large model is level with the best, at 70% less cost.** On 300 documents,
-   `gpt-5.6-luna` scores 0.937 and Gemini 3.8 Flash 0.945. The gap is within measurement error,
-   and Luna costs €0.27 for all 300 documents against Gemini's €0.89.
+1. **The cheapest large model is not measurably behind the best, at 70% less cost.** On 300
+   documents, `gpt-5.6-luna` scores 0.937 and Gemini 3.8 Flash 0.945. The gap is within
+   measurement error, and Luna costs €0.27 for all 300 documents against Gemini's €0.89. This
+   test reliably detects a gap between these two only from about 1.3 points up.
 2. **The benchmark's scorer rewards leaving things out.** An empty answer scores 0.627, and an
    answer with every list of line items removed scores a perfect 1.000. One line of code fixes it.
 3. **Most lost points are not reading mistakes.** For the large models, about 80% of the lost
-   score is how an empty field is written. Each gets only about 40 of 22,176 fields really wrong.
-4. **One sentence in the prompt is worth about five points.** Telling the model to write `null`
+   score is how an empty field is written. Apart from one Gemini answer that is not valid JSON,
+   each gets only about 40 of 22,176 fields really wrong.
+4. **One sentence in the prompt is worth up to five points.** Telling the model to write `null`
    for empty fields lifts `gpt-6.1-sol` from 0.941 to 0.991. Filling the gaps by code, from the
    schema alone, works as well, and better for a model that ignored the sentence.
 5. **A second model finds most real mistakes.** Sending a document to a person whenever a second
    model disagrees sends 14% of documents and catches 30 of the 39 fields the cheap model got wrong.
-6. **300 documents can only tell models apart by about one point or more.** Two runs of the same
-   model differ document by document about as much as two different models do.
+6. **300 documents reliably tell two models apart only when they differ by about one point or
+   more.** Two runs of the same model differ document by document about as much as two different
+   models do.
 
 ## Setup
 
@@ -81,8 +84,8 @@ contains zero means the gap is within measurement error.
 | Gemini 3.8 Flash minus `gpt-5.6-terra` | +0.0066 [+0.0022, +0.0120] | +0.0033 [−0.0043, +0.0101] |
 | `gpt-5.6-terra` minus `gpt-5.6-luna` | +0.0009 [−0.0060, +0.0096] | +0.0009 [−0.0061, +0.0098] |
 
-Only one interval excludes zero: on the official score, Gemini beats `gpt-5.6-terra`. That lead
-disappears once missing lists are counted.
+Only one interval excludes zero: on the official score, Gemini beats `gpt-5.6-terra`. Once
+missing lists are counted, that lead is within error too.
 
 - **Many comparisons at once.** This README and [`docs/analysis.md`](docs/analysis.md) quote 18
   paired differences with 95% intervals (listed in
@@ -93,7 +96,8 @@ disappears once missing lists are counted.
 - **How small a gap could be seen.** With 300 documents, the smallest gap between two large models
   that this test would detect 80% of the time is 0.7 to 1.5 points, depending on the pair
   ([`scripts/power.py`](scripts/power.py), following
-  [Miller 2024](https://arxiv.org/abs/2411.00640)). Gaps smaller than that are not a ranking.
+  [Miller 2024](https://arxiv.org/abs/2411.00640)). A smaller real gap is often missed, so an
+  interval that contains zero does not show that two models are level.
 - **Run-to-run noise is large per document.** `gpt-5.6-luna` was run twice through the API. Its
   per-document differences from itself vary about as much as the differences between two models
   (variance 0.0051 against 0.0019 to 0.0064, official score). The means hardly move (+0.0013 for
@@ -104,8 +108,9 @@ Long documents are where every model drops. Over 150 fields per answer, `gpt-5.6
 
 ## The scorer finding
 
-The official scorer does not count a list that exists on only one side. Scored against all 300
-correct answers ([`scripts/scorer_audit.ts`](scripts/scorer_audit.ts)):
+The official scorer does not count a list that exists on only one side. Each answer below is
+wrong, so a sound scorer should mark it well below 1. Scored against all 300 correct answers
+([`scripts/scorer_audit.ts`](scripts/scorer_audit.ts)):
 
 | Answer given for every document | Official score | Counted score |
 |---|---|---|
@@ -149,7 +154,8 @@ part of most business documents. How the cause was found, step by step:
 The same answers went to the scorers of two newer benchmarks:
 [ExtractBench](https://github.com/run-llama/ExtractBench) (value F1, commit `d8bc372`) and
 [DocuBench](https://github.com/DocuPipe/docubench) (`scorer.py`, `62566c8`). The correct answer is
-the control and scores 1.000 on both. Means over the 300 documents
+the control and scores 1.000 on both; every answer below is wrong, so lower is the right
+result. Means over the 300 documents
 ([`scripts/other_scorers_audit.py`](scripts/other_scorers_audit.py)):
 
 | Answer given for every document | OmniAI, official | ExtractBench | DocuBench |
@@ -215,10 +221,12 @@ Full tables, the hand reading and the review-routing test are in
 - I set the questions and the rules before any run: the frozen split, text input, the official
   scorer kept unchanged, and every number in this README printed by a script in the repository.
 - No result rests on the agent's word. `reproduce.sh` reruns every table from the stored answers,
-  GitHub runs it on every push and weekly, and the scorer's tests are the benchmark's own.
-- The checks caught the agent's mistakes. An early README counted eight models where seven were
-  scored (`91df0de`), and the first count of the hand reading said 60 documents and 105 pairs
-  where it was 50 and 97 (`74a3457`). Both were fixed by making a script print the count.
+  GitHub runs it on every push and weekly, and the official scorer's tests are the benchmark's
+  own.
+- Checking each claim against the scripts' output caught the agent's mistakes. An early README
+  counted eight models where seven were scored (`91df0de`), and the first count of the hand
+  reading said 60 documents and 105 pairs where it was 50 and 97 (`74a3457`). After the second,
+  `error_reading.py` was changed to print both counts.
 
 ## What next
 
@@ -237,7 +245,7 @@ Full tables, the hand reading and the review-routing test are in
 ## Limits
 
 - **Text input only.** These scores say nothing about reading images.
-- **One run per model.** Gaps under about one point are not a ranking (see Results).
+- **One run per model.** A real gap under about one point is often missed (see Results).
 - **An eighth model was not scored.** `gpt-6-astra` stopped at 236 of 300 documents when the API
   credit ran out.
 - **The prompt change was tested on three models.** The code fill was applied to all of them.

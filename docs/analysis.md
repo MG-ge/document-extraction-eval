@@ -56,7 +56,7 @@ covered by exactly one rule. Fields, of 22,176:
 - **Input formatting leaks into answers.** The input text is Markdown, which writes `*` as `\*`.
   `gpt-5.6-luna` copied the backslash into 48 fields, `gpt-5.6-terra` into 16, Gemini into none.
 
-So the three large models are level on real mistakes as well as on score, and their score gaps
+So the three large models are close on real mistakes as well as on score, and their score gaps
 are smaller than the effect of the empty-field convention.
 
 **The small models fail differently.** Their losses are mostly real values. Of Qwen's 25 answers
@@ -88,7 +88,8 @@ For Sol and Gemini the sentence is worth about five points, as the error analysi
 
 [`scripts/null_fill.py`](../scripts/null_fill.py) takes each stored answer and adds, as `null`,
 every field its schema defines that the answer leaves out. A second variant also turns `""` into
-`null`. It reads only the schema and the model's answer, never the correct answer. Official score:
+`null`. It reads only the schema and the model's answer, never the correct answer. Official score,
+higher is better:
 
 | Answers | As answered | Missing fields → `null` | And `""` → `null` |
 |---|---|---|---|
@@ -123,7 +124,8 @@ Each signal is computed without the correct answer:
   after lower-casing and removing spaces. Values the schema lists as allowed are skipped.
 - **Left out:** the share of fields the code fill had to add.
 
-The rules were fixed before any score was looked at, so all 300 documents are used. 95% intervals
+The rules were fixed before any score was looked at, so all 300 documents are used. Fewer
+documents sent, a lower error among those passed and more mistakes sent are better. 95% intervals
 resample whole documents:
 
 | Send the document to a person when | Documents sent | Counted error among those passed | Model's own mistakes sent, of 39 fields |
@@ -156,10 +158,10 @@ They did not all go through the paid API. Each answer records its route (`answer
 run's JSON where a run mixes them):
 
 - **OpenAI** ran through the `pi` command-line client with its tools, context files and system
-  prompt switched off and ours in their place. Its `openai/` provider bills the API, so most
-  OpenAI answers are API answers. Its `openai-codex/` provider uses a ChatGPT Plus plan, which
-  takes no temperature and may add a fixed preamble of its own; 136 of Sol's 300 v1 answers and
-  1 of Luna's came that way.
+  prompt switched off and this project's prompt in their place. Its `openai/` provider bills the
+  API, so most OpenAI answers are API answers. Its `openai-codex/` provider uses a ChatGPT Plus
+  plan, which takes no temperature and may add a fixed preamble of its own; 136 of Sol's 300 v1
+  answers and 1 of Luna's came that way.
 - **Gemini** ran through Google's Antigravity command-line client on a free sign-in, with a custom
   agent that drops the client's own prompt and tools. A tool call would have made that answer an
   error; none occurred.
@@ -175,8 +177,8 @@ run):
 | Gemini 3.8 Flash, Antigravity | −0.0005 [−0.0066, +0.0051] | +0.0028 [−0.0046, +0.0109] | 264 of 300 |
 
 Every interval contains zero, so the route makes no measurable difference here. Gemini's
-Antigravity re-run is also its v1 run above. The API re-run measures run-to-run noise: one
-document in twelve changes score between two API runs of the same model and prompt
+Antigravity re-run is also its v1 run above. The API re-run measures run-to-run noise: 24
+of the 300 documents change score between two API runs of the same model and prompt
 ([`scripts/power.py`](../scripts/power.py) sets that noise beside the gaps between models).
 
 There is no euro column for the last pass, since it mixed API billing with plan allowances, and
