@@ -15,6 +15,9 @@ echo
 echo "Paired bootstrap:"
 python3 scripts/bootstrap.py
 echo
+echo "Smallest detectable gap and run-to-run noise:"
+python3 scripts/power.py
+echo
 echo "Calibration of the last-pass routes:"
 python3 scripts/calibrate.py
 echo

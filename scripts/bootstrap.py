@@ -34,14 +34,15 @@ def scores(model, key):
     return {str(r["id"]): r[key] for r in rows}
 
 
-rng = random.Random(SEED)
-for pairs in (PAIRS, LAST_PASS_PAIRS):
-    for key, name in (("score_loose", "official"), ("score_counted_loose", "counted")):
-        for a, b in pairs:
-            sa, sb = scores(a, key), scores(b, key)
-            diffs = [sa[i] - sb[i] for i in sorted(sa)]
-            n = len(diffs)
-            means = sorted(sum(rng.choices(diffs, k=n)) / n for _ in range(DRAWS))
-            lo, hi = means[int(0.025 * DRAWS)], means[int(0.975 * DRAWS) - 1]
-            print(f"{name:8} {a} minus {b}: {sum(diffs) / n:+.4f}, 95% interval [{lo:+.4f}, {hi:+.4f}],"
-                  f" {label(means)}")
+if __name__ == "__main__":
+    rng = random.Random(SEED)
+    for pairs in (PAIRS, LAST_PASS_PAIRS):
+        for key, name in (("score_loose", "official"), ("score_counted_loose", "counted")):
+            for a, b in pairs:
+                sa, sb = scores(a, key), scores(b, key)
+                diffs = [sa[i] - sb[i] for i in sorted(sa)]
+                n = len(diffs)
+                means = sorted(sum(rng.choices(diffs, k=n)) / n for _ in range(DRAWS))
+                lo, hi = means[int(0.025 * DRAWS)], means[int(0.975 * DRAWS) - 1]
+                print(f"{name:8} {a} minus {b}: {sum(diffs) / n:+.4f}, 95% interval [{lo:+.4f}, {hi:+.4f}],"
+                      f" {label(means)}")
