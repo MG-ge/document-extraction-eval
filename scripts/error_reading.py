@@ -1,4 +1,4 @@
-"""Hand reading of every real-value error the three large models made.
+"""LLM reading (Claude) of every real-value error the three large models made; no person checked it.
 
 `scripts/error_analysis.ts` sorts every counted error into a type by rule. Most of the large
 models' lost score is how an empty field is written; the rest are real values that are
@@ -121,7 +121,7 @@ def main():
     if failures:
         sys.exit("\n".join(failures))
 
-    print(f"Read by hand: {len({d for _, d in pairs})} documents, {len(pairs)} document-model pairs.")
+    print(f"Judged by an LLM against the text: {len({d for _, d in pairs})} documents, {len(pairs)} document-model pairs.")
     print("Fields lost to real-value errors, by whose error it is:")
     print(" | ".join(["cause", "pattern", *MODELS]))
     for cause in ("model", "answer", "either"):

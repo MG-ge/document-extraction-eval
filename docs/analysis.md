@@ -27,10 +27,10 @@ field out (2,619 to 2,713 fields each) or write `0`, `""` or `{}` instead (365 t
 field they left out is optional in its schema, and the prompt never said how to write an empty
 field, so these answers are valid. The score counts them wrong only because the key is missing.
 
-## The real-value errors, read by hand
+## The real-value errors, judged by an LLM
 
-Every real-value error of the three large models, in 50 documents and 97 document-model pairs,
-was checked against the document's text. Each judgement is a rule in
+Claude, an LLM, checked every real-value error of the three large models, in 50 documents and 97
+document-model pairs, against the document's text. No person reviewed the verdicts. Each judgement is a rule in
 [`scripts/error_reading.py`](../scripts/error_reading.py), which checks that every error is
 covered by exactly one rule. Fields, of 22,176:
 

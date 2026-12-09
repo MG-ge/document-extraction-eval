@@ -19,7 +19,7 @@ Two error counts per document:
 
 - counted      fields lost on the counted score, (1 - score) x fields. This includes fields where
                the correct answer is itself wrong or the document allows both readings.
-- model        fields of Luna's real-value errors that the hand reading (scripts/error_reading.py)
+- model        fields of Luna's real-value errors that the LLM's error reading (scripts/error_reading.py)
                judged the model's own mistake: the document clearly supports the correct answer.
 
 The 300 documents are split in two by a seeded shuffle. The thresholds are chosen on the first
@@ -165,7 +165,7 @@ for e in examples(ANSWER):
         continue
     hits = [r for r in RULES if e["id"] in r[0] and (r[1] is ALL or ANSWER in r[1]) and re.search(r[2], e["path"])]
     if len(hits) != 1:
-        sys.exit(f"doc {e['id']} {e['path']}: {len(hits)} hand-reading rules match")
+        sys.exit(f"doc {e['id']} {e['path']}: {len(hits)} error-reading rules match")
     if hits[0][3] == "model":
         mistakes[str(e["id"])] += e.get("fields", 1)
 

@@ -20,7 +20,7 @@ change, with no API keys needed.
    answer with every list of line items removed scores a perfect 1.000. One line of code fixes it.
 3. **Most lost points are not reading mistakes.** For the large models, about 80% of the lost
    score is how an empty field is written. Apart from one Gemini answer that is not valid JSON,
-   each gets only about 40 of 22,176 fields really wrong.
+   each gets only about 40 of 22,176 fields really wrong, as judged by an LLM against the text.
 4. **One sentence in the prompt is worth up to five points.** Telling the model to write `null`
    for empty fields lifts `gpt-6.1-sol` from 0.941 to 0.991. Filling the gaps by code, from the
    schema alone, works as well, and better for a model that ignored the sentence.
@@ -181,15 +181,15 @@ dependencies installed. Its docstring has the commands.
 
 ## Where the points go, briefly
 
-Full tables, the hand reading and the review-routing test are in
+Full tables, the error judgements and the review-routing test are in
 [`docs/analysis.md`](docs/analysis.md).
 
 - **Empty fields.** The correct answers write a blank field as `null`. The large models mostly
   leave such a field out (2,619 to 2,713 fields each) or write `0`, `""` or `{}` (365 to 447).
   Every field they left out is optional in its schema and the prompt never said how to write an
   empty field, so these answers are valid. They cost 4.8 to 5.3 of the 6.2 to 6.6 points lost.
-- **Real mistakes.** Every real-value error of the three large models was checked against the
-  document's text, one written rule per judgement in
+- **Real mistakes.** Claude, an LLM, checked every real-value error of the three large models
+  against the document's text, one written rule per judgement in
   [`scripts/error_reading.py`](scripts/error_reading.py). Apart from one Gemini answer that is not
   valid JSON, each model got 38 to 41 fields wrong. Twelve fields are the answer key's own errors,
   and 58 to 80 are readings the document allows either way.
@@ -218,14 +218,16 @@ Full tables, the hand reading and the review-routing test are in
 
 - [Claude Code](https://claude.com/claude-code) (Anthropic's coding agent) wrote the code, ran the
   scripts and drafted the text with me. Every commit carries its co-author line.
+- Claude also made the error judgements: which of the large models' real-value errors were the
+  model's, the answer key's, or a reading the document allows. I did not check them one by one.
 - I set the questions and the rules before any run: the frozen split, text input, the official
   scorer kept unchanged, and every number in this README printed by a script in the repository.
 - No result rests on the agent's word. `reproduce.sh` reruns every table from the stored answers,
   GitHub runs it on every push and weekly, and the official scorer's tests are the benchmark's
   own.
 - Checking each claim against the scripts' output caught the agent's mistakes. An early README
-  counted eight models where seven were scored (`91df0de`), and the first count of the hand
-  reading said 60 documents and 105 pairs where it was 50 and 97 (`74a3457`). After the second,
+  counted eight models where seven were scored (`91df0de`), and the first count of the error
+  judgements said 60 documents and 105 pairs where it was 50 and 97 (`74a3457`). After the second,
   `error_reading.py` was changed to print both counts.
 
 ## What next
@@ -240,7 +242,8 @@ Full tables, the hand reading and the review-routing test are in
   been tested here against the code fill.
 - **Several runs per model.** Averaging two or three runs per document would cut the run-to-run
   noise above and shrink the smallest detectable gap. It needs new paid runs.
-- **A second reader** for the hand judgements in `scripts/error_reading.py`.
+- **A person checking the error judgements** in `scripts/error_reading.py`, starting with a
+  random sample, to measure how often the LLM's verdicts hold.
 
 ## Limits
 
@@ -258,8 +261,10 @@ Full tables, the hand reading and the review-routing test are in
   schemas have them).
 - **Prices change.** The euro figures use 18 Sep 2026 list prices.
 - **No model was trained here.** This is a measurement, not a fine-tuning result.
-- **One person read the errors.** The hand judgements had no second reader. Each is written out in
-  `scripts/error_reading.py`, so any of them can be checked and disputed.
+- **An LLM judged the errors, and no person checked them.** Claude decided, for each real-value
+  error, whether the model, the answer key or neither was wrong. Nobody reviewed those verdicts
+  one by one. Each is written out as a rule in `scripts/error_reading.py`, so any of them can be
+  checked and disputed.
 
 ## Reproduce
 
@@ -274,7 +279,7 @@ cd document-extraction-eval
 It installs the scorer's one dependency, runs its tests, re-scores every stored answer on every
 core and checks each score against the published files. Then it prints every table in this README
 and in `docs/analysis.md`, and checks that every error has a type and every large-model real-value
-error a hand judgement. It takes about a minute on an Apple M4 Pro.
+error a judgement. It takes about a minute on an Apple M4 Pro.
 
 ## Files
 
